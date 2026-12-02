@@ -34,4 +34,6 @@ HOLO_TALENT_URL='https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch
 
 Change feature code once in `src/` → reload extension **or** re-run `build.sh` and bump the script in Tampermonkey.
 
-After regenerating `assets/talent-structure.json`, bump `@version` in the built script (re-run `build.sh`) so managers re-fetch the `@resource`.
+After regenerating `assets/talent-structure.json`, merge to `master`, then re-run `build.sh` and update the script in Tampermonkey so `@version` bumps and `@resource` re-fetches from jsDelivr (`@master`).
+
+Until `assets/` is on `master`, set `HOLO_TALENT_URL` to your branch when building (see above).

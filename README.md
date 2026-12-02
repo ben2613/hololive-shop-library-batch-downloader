@@ -13,7 +13,7 @@ Browser extension for batch-downloading voice files on [shop.hololivepro.com](ht
 
 ### Tampermonkey userscript
 
-Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in Tampermonkey/Violentmonkey (reuses the same root JS as the extension). See [docs/userscript.md](docs/userscript.md).
+Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in Tampermonkey/Violentmonkey (bundles the same `src/` scripts as the extension). See [docs/userscript.md](docs/userscript.md).
 
 ## What it does (short)
 
@@ -35,7 +35,7 @@ Shared shop logic lives in [`src/`](src/); talent data in [`assets/`](assets/). 
 | [docs/structure.md](docs/structure.md) | Folders, extension vs userscript |
 | [docs/features.md](docs/features.md) | Files in the repo, library UI, detail UI, which script runs where |
 | [docs/library-batch.md](docs/library-batch.md) | Phases 1–3, ZIP workflow, probe / debugging, Chrome background fetch |
-| [docs/talent-structure.md](docs/talent-structure.md) | Regenerating `talent-structure.json` from `/pages/talent` |
+| [docs/talent-structure.md](docs/talent-structure.md) | Regenerating `assets/talent-structure.json` from `/pages/talent` |
 | [docs/install.md](docs/install.md) | Dev install, `background.js` / Firefox vs Chromium |
 
 ## Credits
