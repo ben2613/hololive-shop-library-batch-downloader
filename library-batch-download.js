@@ -113,9 +113,12 @@
     throw lastErr;
   }
 
-  /** Background fetch; port chunks avoid Chrome MV3 one-shot message size limits. */
+  /** Userscript: HoloGmFetch; extension: background port/message; else page fetch. */
   async function fetchBinary(url) {
     const shop = /hololivepro\.com/i.test(url);
+    if (globalThis.HoloGmFetch?.binary) {
+      return globalThis.HoloGmFetch.binary(url);
+    }
     if (extApi?.runtime?.connect) {
       try {
         return await fetchViaPort(url, shop);

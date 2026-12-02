@@ -13,7 +13,7 @@ Browser extension for batch-downloading voice files on [shop.hololivepro.com](ht
 
 ### Tampermonkey userscript
 
-Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in Tampermonkey/Violentmonkey. See [docs/userscript.md](docs/userscript.md).
+Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in Tampermonkey/Violentmonkey (reuses the same root JS as the extension). See [docs/userscript.md](docs/userscript.md).
 
 ## What it does (short)
 
