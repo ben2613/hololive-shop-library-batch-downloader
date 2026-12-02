@@ -4,10 +4,16 @@ Browser extension for batch-downloading voice files on [shop.hololivepro.com](ht
 
 ## Quick start
 
-1. **Chrome / Edge / Brave:** `chrome://extensions` → Developer mode → **Load unpacked** → this `BatchDownloader` folder.
+### Browser extension
+
+1. **Chrome / Edge / Brave:** `chrome://extensions` → Developer mode → **Load unpacked** → this repo folder.
 2. **Firefox:** `about:debugging` → **This Firefox** → **Load Temporary Add-on** → `manifest.json` in this folder.
 3. Log in to the shop, open your **digital library** (`/apps/downloads/orders/{customerId}`) or an **order item** detail page.
 4. Reload the tab after you reload the extension.
+
+### Tampermonkey userscript
+
+Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in Tampermonkey/Violentmonkey. See [docs/userscript.md](docs/userscript.md).
 
 ## What it does (short)
 
