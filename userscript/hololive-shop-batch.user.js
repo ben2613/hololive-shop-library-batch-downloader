@@ -12,7 +12,7 @@
 // @connect      *.hololivepro.com
 // @connect      cloudfront.net
 // @connect      jsdelivr.net
-// @resource     talentStructure https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/talent-structure.json
+// @resource     talentStructure https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/assets/talent-structure.json
 // @require      https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js
 // @run-at       document-idle
 // @license      MIT
@@ -1283,7 +1283,7 @@
     }
     if (!data && ext?.runtime?.getURL) {
       try {
-        const res = await fetch(ext.runtime.getURL('talent-structure.json'));
+        const res = await fetch(ext.runtime.getURL('assets/talent-structure.json'));
         if (res.ok) data = await res.json();
       } catch (err) {
         console.warn('[holo-lib] extension talent-structure', err);

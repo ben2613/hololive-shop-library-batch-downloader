@@ -5,7 +5,7 @@
 | Phase | Goal | Status |
 |-------|------|--------|
 | **1** | Prove `fetch` + parse: WAV in HTML, MP3 needs menu | Done (`order-item-parse.js`) |
-| **2** | Filtered library → sequential WAV → one ZIP | Done (`library-batch-download.js`, `background.js`) |
+| **2** | Filtered library → sequential WAV → one ZIP | Done (`src/library-batch-download.js`, `background.js`) |
 | **3** | Polish for large jobs and UI | **Partial** (below) |
 
 ## Phase 3 (polish & scale)
