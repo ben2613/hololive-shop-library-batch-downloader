@@ -5,14 +5,14 @@
 | File | Role |
 |------|------|
 | `manifest.json` | MV3 content scripts on `*.hololivepro.com` |
-| `content.js` | Floating panel on **order item** detail pages: sequential click-through download for all tracks (MP3 / WAV) |
-| `library-list.js` | **Digital library** list (`/apps/downloads/orders/{customerId}`): merge all pagination, two-column layout, filters |
-| `order-item-parse.js` | `fetch` + parse order-item HTML for WAV URLs / file IDs (`HoloOrderItemParse`) |
-| `library-batch-download.js` | Filtered library → sequential fetch → ZIP (`HoloLibraryBatchZip`) |
+| `src/content.js` | Floating panel on **order item** detail pages: sequential click-through download for all tracks (MP3 / WAV) |
+| `src/library-list.js` | **Digital library** list (`/apps/downloads/orders/{customerId}`): merge all pagination, two-column layout, filters |
+| `src/order-item-parse.js` | `fetch` + parse order-item HTML for WAV URLs / file IDs (`HoloOrderItemParse`) |
+| `src/library-batch-download.js` | Filtered library → sequential fetch → ZIP (`HoloLibraryBatchZip`) |
 | `background.js` | Extension-origin fetch for CloudFront (CORS bypass) |
 | `vendor/jszip.min.js` | JSZip 3.10.1 (bundled) |
-| `talent-structure.json` | Talent tree for library filters ([regenerate](talent-structure.md)) |
-| `popup.html` / `popup.js` | **Unused** — no `action` / `default_popup` in `manifest.json` |
+| `assets/talent-structure.json` | Talent tree for library filters ([regenerate](talent-structure.md)) |
+| `legacy/popup.html` / `popup.js` | **Unused** — no `action` / `default_popup` in `manifest.json` |
 
 ## Library list (`library-list.js`)
 

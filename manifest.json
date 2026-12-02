@@ -15,18 +15,18 @@
     {
       "matches": ["*://shop.hololivepro.com/*", "*://*.hololivepro.com/*"],
       "js": [
-        "content.js",
-        "order-item-parse.js",
+        "src/content.js",
+        "src/order-item-parse.js",
         "vendor/jszip.min.js",
-        "library-batch-download.js",
-        "library-list.js"
+        "src/library-batch-download.js",
+        "src/library-list.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["talent-structure.json"],
+      "resources": ["assets/talent-structure.json"],
       "matches": ["*://shop.hololivepro.com/*", "*://*.hololivepro.com/*"]
     }
   ]

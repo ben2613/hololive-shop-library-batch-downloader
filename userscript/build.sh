@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$ROOT/src"
 OUT="$ROOT/userscript/hololive-shop-batch.user.js"
 VERSION="$(python3 -c "import json; print(json.load(open('$ROOT/manifest.json'))['version'])")"
-# Talent JSON: same file as the extension (web_accessible). Bump @version to refresh in Tampermonkey.
-TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/talent-structure.json}"
+TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/assets/talent-structure.json}"
 
 {
   cat <<META
@@ -30,10 +30,10 @@ TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop
 META
 
   cat "$ROOT/userscript/holo-gm.js"
-  cat "$ROOT/order-item-parse.js"
-  cat "$ROOT/library-batch-download.js"
-  cat "$ROOT/library-list.js"
-  cat "$ROOT/content.js"
+  cat "$SRC/order-item-parse.js"
+  cat "$SRC/library-batch-download.js"
+  cat "$SRC/library-list.js"
+  cat "$SRC/content.js"
 } >"$OUT"
 
 echo "Wrote $OUT ($(wc -c <"$OUT") bytes)"

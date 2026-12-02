@@ -24,10 +24,15 @@ Run `./userscript/build.sh`, install `userscript/hololive-shop-batch.user.js` in
 
 MP3 **library ZIP** is not supported (signed URLs only after the per-track menu). Use the detail-page panel for MP3.
 
+## Repository layout
+
+Shared shop logic lives in [`src/`](src/); talent data in [`assets/`](assets/). See [docs/structure.md](docs/structure.md).
+
 ## Documentation
 
 | Doc | Contents |
 |-----|----------|
+| [docs/structure.md](docs/structure.md) | Folders, extension vs userscript |
 | [docs/features.md](docs/features.md) | Files in the repo, library UI, detail UI, which script runs where |
 | [docs/library-batch.md](docs/library-batch.md) | Phases 1–3, ZIP workflow, probe / debugging, Chrome background fetch |
 | [docs/talent-structure.md](docs/talent-structure.md) | Regenerating `talent-structure.json` from `/pages/talent` |

@@ -125,7 +125,7 @@ https://shop.hololivepro.com/pages/talent (login not required).
 })();
 ```
 
-Replace `talent-structure.json` in the repo root with the download.
+Replace `assets/talent-structure.json` with the download.
 
 ### 3. Verify (optional)
 

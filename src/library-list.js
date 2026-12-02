@@ -805,7 +805,7 @@
     }
     if (!data && ext?.runtime?.getURL) {
       try {
-        const res = await fetch(ext.runtime.getURL('talent-structure.json'));
+        const res = await fetch(ext.runtime.getURL('assets/talent-structure.json'));
         if (res.ok) data = await res.json();
       } catch (err) {
         console.warn('[holo-lib] extension talent-structure', err);

@@ -3,7 +3,7 @@
 1. `chrome://extensions` or `about:debugging` → load unpacked / temporary add-on  
 2. Select this `BatchDownloader` folder (or `manifest.json` on Firefox)  
 3. **Library list** (`/apps/downloads/orders/{customer_id}`): filters and ZIP batch run automatically  
-4. **Detail pages** (`.../order_items/...`): floating MP3/WAV panel from `content.js`
+4. **Detail pages** (`.../order_items/...`): floating MP3/WAV panel from `src/content.js`
 
 After changing `manifest.json` or any script, **reload the extension**, then reload the shop tab.
 
