@@ -1,6 +1,7 @@
-# `talent-structure.json`
+# `assets/talent-structure.json`
 
 Hierarchical talent index for library filters (e.g. **ホロライブ → 0期生 → ときのそら**).  
+Used by `src/library-list.js` (extension `getURL`; userscript `@resource`).  
 Source: [タレント一覧](https://shop.hololivepro.com/pages/talent).
 
 ## What the shop page provides
@@ -125,7 +126,7 @@ https://shop.hololivepro.com/pages/talent (login not required).
 })();
 ```
 
-Replace `talent-structure.json` in the repo root with the download.
+Replace `assets/talent-structure.json` with the download.
 
 ### 3. Verify (optional)
 

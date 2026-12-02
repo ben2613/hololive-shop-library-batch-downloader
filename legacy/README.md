@@ -1,0 +1,1 @@
+Unused MV2-style popup (`legacy/popup.html`, `legacy/popup.js`). Not referenced in `manifest.json`; detail batch UI is `src/content.js`.

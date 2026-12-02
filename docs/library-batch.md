@@ -4,25 +4,25 @@
 
 | Phase | Goal | Status |
 |-------|------|--------|
-| **1** | Prove `fetch` + parse: WAV in HTML, MP3 needs menu | Done (`order-item-parse.js`) |
-| **2** | Filtered library → sequential WAV → one ZIP | Done (`library-batch-download.js`, `background.js`) |
+| **1** | Prove `fetch` + parse: WAV in HTML, MP3 needs menu | Done (`src/order-item-parse.js`) |
+| **2** | Filtered library → sequential WAV → one ZIP | Done (`src/library-batch-download.js`, `background.js`) |
 | **3** | Polish for large jobs and UI | **Partial** (below) |
 
 ## Phase 3 (polish & scale)
 
-Everything after the phase 2 MVP: safer large batches and clearer UX. **Library MP3 ZIP** is a separate problem (signed URLs only after the per-track menu) — use `content.js` on detail pages for MP3.
+Everything after the phase 2 MVP: safer large batches and clearer UX. **Library MP3 ZIP** is a separate problem (signed URLs only after the per-track menu) — use `src/content.js` on detail pages for MP3.
 
 ### Shipped
 
 | Item | Where |
 |------|--------|
-| Progress bar + status text | `library-list.js` |
-| ZIP filename from filters (`q-…`, `talent-…`) | `library-batch-download.js` |
-| One folder per product, sanitized paths | `library-batch-download.js` |
-| Confirm when **>10 visible products** | `library-batch-download.js` |
-| Sidebar scroll / sticky ZIP controls | `library-list.js` |
-| **Chunked fetch** via `runtime.connect` | `background.js` — avoids Chrome MV3 message size limits |
-| **Save to disk** via `showSaveFilePicker` + stream | `library-batch-download.js` — cancel picker → blob download fallback |
+| Progress bar + status text | `src/library-list.js` |
+| ZIP filename from filters (`q-…`, `talent-…`) | `src/library-batch-download.js` |
+| One folder per product, sanitized paths | `src/library-batch-download.js` |
+| Confirm when **>10 visible products** | `src/library-batch-download.js` |
+| Sidebar scroll / sticky ZIP controls | `src/library-list.js` |
+| **Chunked fetch** via `runtime.connect` | `background.js` — avoids Chrome MV3 message size limits (userscript: `userscript/holo-gm.js`) |
+| **Save to disk** via `showSaveFilePicker` + stream | `src/library-batch-download.js` — cancel picker → blob download fallback |
 | Base64 `sendMessage` fallback | `background.js` when port fetch unavailable |
 
 ### Not yet
