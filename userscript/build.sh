@@ -29,15 +29,18 @@ RELEASE_DL="https://github.com/${GITHUB_REPO}/releases/latest/download/hololive-
 // @connect      *.hololivepro.com
 // @connect      cloudfront.net
 // @connect      jsdelivr.net
+// @connect      jimmywarting.github.io
 // @resource     talentStructure ${TALENT_REF}
 // @require      data:application/javascript,globalThis.setImmediate%3DglobalThis.setTimeout.bind(globalThis)%3B
 // @require      https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js
+// @require      https://cdn.jsdelivr.net/npm/streamsaver@2.0.6/StreamSaver.min.js
 // @run-at       document-idle
 // @license      MIT
 // ==/UserScript==
 META
 
   echo "globalThis.HoloBatchVersion = \"${VERSION}-userscript\";"
+  echo 'if (typeof streamSaver !== "undefined") streamSaver.mitm = "https://jimmywarting.github.io/StreamSaver.js/mitm.html";'
   cat "$ROOT/userscript/holo-gm.js"
   cat "$SRC/order-item-parse.js"
   cat "$SRC/library-batch-download.js"
