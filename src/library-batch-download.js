@@ -40,8 +40,14 @@
       extensionBackground: !!(extApi?.runtime?.connect || extApi?.runtime?.sendMessage),
       gmDownload: typeof GM_download === 'function',
       savePicker: typeof win.showSaveFilePicker === 'function',
+      streamSaver: !!getStreamSaver(),
       userAgent: navigator.userAgent?.slice(0, 80),
     };
+  }
+
+  function getStreamSaver() {
+    const s = globalThis.streamSaver;
+    return s?.createWriteStream ? s : null;
   }
 
   function entryByteSize(entry) {
@@ -134,6 +140,62 @@
       return blob;
     } catch (err) {
       batchLog('zip-generate-error', { message: err?.message || String(err) });
+      throw err;
+    } finally {
+      clearInterval(stallTimer);
+    }
+  }
+
+  /** StreamSaver: JSZip → WritableStream download (one .zip, no full blob assemble). */
+  async function streamZipToStreamDownload(zip, filename, audioBytes, onProgress) {
+    const streamSaver = getStreamSaver();
+    if (!streamSaver) throw new Error('StreamSaver not loaded');
+
+    batchLog('zip-stream-save-start', { filename, bytes: audioBytes });
+    const fileStream = streamSaver.createWriteStream(filename);
+    const writer = fileStream.getWriter();
+    let total = 0;
+    let lastChunkAt = Date.now();
+    const timeoutMs = zipGenerateTimeoutMs(audioBytes);
+    const stallTimer = setInterval(() => {
+      const idleMs = Date.now() - lastChunkAt;
+      if (idleMs >= 15_000) batchLog('zip-generate-stall', { idleMs, bytes: audioBytes, streamSaver: true });
+    }, 15_000);
+
+    try {
+      await Promise.race([
+        new Promise((resolve, reject) => {
+          const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
+          let chain = Promise.resolve();
+          stream.on('error', reject);
+          stream.on('data', (chunk) => {
+            total += chunk?.byteLength || 0;
+            lastChunkAt = Date.now();
+            batchLog('zip-stream-save-chunk', { total });
+            chain = chain.then(() => writer.write(chunk));
+          });
+          stream.on('end', () => {
+            chain.then(resolve).catch(reject);
+          });
+          if (onProgress) onProgress({ pct: 98, text: 'ZIP をストリーム保存中…' });
+          stream.resume();
+        }),
+        new Promise((_, reject) => {
+          setTimeout(
+            () => reject(new Error(`ZIP ストリーム保存タイムアウト（${Math.round(timeoutMs / 1000)}秒）`)),
+            timeoutMs
+          );
+        }),
+      ]);
+      await writer.close();
+      batchLog('zip-stream-save-done', { total });
+    } catch (err) {
+      batchLog('zip-stream-save-error', { message: err?.message || String(err) });
+      try {
+        await writer.abort(err);
+      } catch (_e) {
+        /* ignore */
+      }
       throw err;
     } finally {
       clearInterval(stallTimer);
@@ -336,7 +398,8 @@
 
     let zip = new JSZip();
     const stats = { products: 0, filesOk: 0, filesFail: 0, audioBytes: 0 };
-    const useBlobSplit = !opts.zipWritable;
+    const useStreamSaverDownload = !opts.zipWritable && !!opts.streamSaverFileName;
+    const useBlobSplit = !opts.zipWritable && !useStreamSaverDownload;
     let partAudioBytes = 0;
     let zipPartsEmitted = 0;
 
@@ -363,7 +426,9 @@
       await sleep(800);
     }
 
-    if (useBlobSplit) {
+    if (useStreamSaverDownload) {
+      batchLog('zip-stream-save-mode', { file: opts.streamSaverFileName });
+    } else if (useBlobSplit) {
       batchLog('zip-split-enabled', { maxPartBytes: BLOB_ZIP_SPLIT_AUDIO_BYTES });
     }
 
@@ -450,14 +515,31 @@
       bytes: stats.audioBytes,
       mb: Math.round((stats.audioBytes / (1024 * 1024)) * 10) / 10,
       jszipEstimate: payload,
-      path: opts.zipWritable ? 'stream' : 'blob-split',
-      zipParts: zipPartsEmitted + (partAudioBytes > 0 ? 1 : 0),
+      path: opts.zipWritable ? 'stream' : useStreamSaverDownload ? 'stream-saver' : 'blob-split',
+      zipParts: useStreamSaverDownload ? 1 : zipPartsEmitted + (partAudioBytes > 0 ? 1 : 0),
     });
 
     if (opts.zipWritable) {
       await streamZipToWritable(zip, opts.zipWritable, onProgress);
       onProgress({ pct: 100, text: '保存完了' });
       return { stats, streamed: true };
+    }
+
+    if (useStreamSaverDownload) {
+      onProgress({ pct: 97, text: 'ZIP をストリーム保存中…' });
+      try {
+        await streamZipToStreamDownload(zip, opts.streamSaverFileName, stats.audioBytes, onProgress);
+        onProgress({ pct: 100, text: 'ダウンロード完了' });
+        return { stats, streamSaved: true };
+      } catch (err) {
+        if (typeof opts.onZipPart !== 'function') throw err;
+        batchLog('zip-stream-save-fallback', { message: err?.message || String(err) });
+        onProgress({ pct: 97, text: 'ストリーム失敗、ZIP を生成中…' });
+        const blob = await generateZipBlob(zip, stats.audioBytes, onProgress);
+        await opts.onZipPart(blob, { part: 1, multi: false });
+        onProgress({ pct: 100, text: 'ダウンロード準備完了' });
+        return { stats, zipParts: 1, streamFallback: true };
+      }
     }
 
     onProgress({ pct: 97, text: 'ZIP を生成中…' });
@@ -569,16 +651,21 @@
         console.warn('[holo-batch] showSaveFilePicker', err);
         batchLog('save-picker-fail', { name: err?.name, message: err?.message });
       }
+    } else if (getStreamSaver()) {
+      batchLog('save-picker-unavailable', { path: 'stream-saver' });
     } else {
       batchLog('save-picker-unavailable', { path: 'blob-split' });
     }
     if (!buildOpts.zipWritable) {
       buildOpts.onZipPart = (blob, partInfo) => saveZipBlob(blob, format, filterMeta, partInfo);
+      if (getStreamSaver()) buildOpts.streamSaverFileName = zipName;
     }
 
     const result = await buildFilteredZip(items, format, buildOpts);
     batchLog('run-done', {
       streamed: !!result.streamed,
+      streamSaved: !!result.streamSaved,
+      streamFallback: !!result.streamFallback,
       stats: result.stats,
       zipParts: result.zipParts,
       blobBytes: result.blob?.size,

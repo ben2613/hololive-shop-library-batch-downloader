@@ -57,7 +57,8 @@ Open DevTools → **Console**, filter **`[holo-batch]`**, run WAV ZIP again. **`
 
 | Log | Meaning |
 |-----|---------|
-| `save-picker-unavailable` / `save-picker-fail` | Blob path: ZIP may **split** (~150 MB audio/part) → multiple downloads on Firefox |
+| `save-picker-unavailable` + `zip-stream-save-mode` | **StreamSaver**: one ZIP streamed to Downloads (no full blob) |
+| `save-picker-unavailable` + `zip-split-enabled` | No StreamSaver: split ZIP (~150 MB audio/part) |
 | `zip-split-flush` / `zip-split-enabled` | Part ZIP built and saved (stream-to-disk not used) |
 | `save-picker-ok` | Streaming to disk (`98% ストリーム`) |
 | `zip-generate-start` + `mb` | Payload size before JSZip builds blob |
