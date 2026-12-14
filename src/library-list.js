@@ -795,10 +795,23 @@
   }
 
   async function loadTalentStructure() {
-    if (!ext?.runtime?.getURL) return { rootGroups: ROOT_GROUP_ORDER, tree: {} };
-    const res = await fetch(ext.runtime.getURL('talent-structure.json'));
-    if (!res.ok) return { rootGroups: ROOT_GROUP_ORDER, tree: {} };
-    const data = await res.json();
+    let data = null;
+    if (typeof GM_getResourceText === 'function') {
+      try {
+        data = JSON.parse(GM_getResourceText('talentStructure'));
+      } catch (err) {
+        console.warn('[holo-lib] GM talentStructure', err);
+      }
+    }
+    if (!data && ext?.runtime?.getURL) {
+      try {
+        const res = await fetch(ext.runtime.getURL('assets/talent-structure.json'));
+        if (res.ok) data = await res.json();
+      } catch (err) {
+        console.warn('[holo-lib] extension talent-structure', err);
+      }
+    }
+    if (!data) return { rootGroups: ROOT_GROUP_ORDER, tree: {} };
     const order = data.rootGroups?.length ? data.rootGroups : ROOT_GROUP_ORDER;
     return { rootGroups: order, tree: data.tree || {} };
   }

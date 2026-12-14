@@ -2,3 +2,6 @@
 Thumbs.db
 *.log
 networklog.txt
+
+# Built Tampermonkey bundle (published via GitHub Releases only)
+userscript/hololive-shop-batch.user.js

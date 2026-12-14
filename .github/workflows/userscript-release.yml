@@ -1,0 +1,44 @@
+name: Userscript build & release
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'manifest.json'
+      - 'userscript/build.sh'
+      - 'userscript/holo-gm.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build userscript
+        run: ./userscript/build.sh
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
+          TAG="userscript-v${VERSION}"
+          FILE="userscript/hololive-shop-batch.user.js"
+          NOTES="Tampermonkey/Violentmonkey build **${VERSION}-userscript**.
+
+          Install (auto-update): https://github.com/${{ github.repository }}/releases/latest/download/hololive-shop-batch.user.js"
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" 2>/dev/null; then
+            gh release upload "$TAG" "$FILE" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "$FILE" \
+              --repo "${{ github.repository }}" \
+              --title "Userscript ${VERSION}" \
+              --notes "$NOTES"
+          fi
