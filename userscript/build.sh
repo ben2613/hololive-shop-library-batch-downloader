@@ -5,6 +5,8 @@ SRC="$ROOT/src"
 OUT="$ROOT/userscript/hololive-shop-batch.user.js"
 VERSION="$(python3 -c "import json; print(json.load(open('$ROOT/manifest.json'))['version'])")"
 TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/assets/talent-structure.json}"
+GITHUB_REPO="${HOLO_GITHUB_REPO:-ben2613/hololive-shop-library-batch-downloader}"
+RELEASE_DL="https://github.com/${GITHUB_REPO}/releases/latest/download/hololive-shop-batch.user.js"
 
 {
   cat <<META
@@ -14,8 +16,10 @@ TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop
 // @version      ${VERSION}-userscript
 // @description  Batch download Hololive shop voices — library WAV ZIP + detail MP3/WAV
 // @author       ben2613
-// @updateURL    https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/userscript/hololive-shop-batch.user.js
-// @downloadURL  https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/userscript/hololive-shop-batch.user.js
+// @updateURL    ${RELEASE_DL}
+// @downloadURL  ${RELEASE_DL}
+// @connect      github.com
+// @connect      githubusercontent.com
 // @match        *://shop.hololivepro.com/*
 // @match        *://*.hololivepro.com/*
 // @grant        GM_xmlhttpRequest
