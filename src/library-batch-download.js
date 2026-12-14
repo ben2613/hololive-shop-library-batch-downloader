@@ -21,9 +21,21 @@
     else console.info('[holo-batch]', phase);
   }
 
+  function batchVersion() {
+    if (globalThis.HoloBatchVersion) return globalThis.HoloBatchVersion;
+    try {
+      const v = extApi?.runtime?.getManifest?.()?.version;
+      if (v) return `${v}-extension`;
+    } catch (_e) {
+      /* ignore */
+    }
+    return 'unknown';
+  }
+
   function batchEnv() {
     const win = pageWindow();
     return {
+      version: batchVersion(),
       userscriptGmFetch: !!globalThis.HoloGmFetch?.binary,
       extensionBackground: !!(extApi?.runtime?.connect || extApi?.runtime?.sendMessage),
       gmDownload: typeof GM_download === 'function',
@@ -485,7 +497,7 @@
     const buildOpts = { onProgress };
     const zipName = buildZipFileName(format, filterMeta);
 
-    batchLog('run-start', { items: items.length, zipName, env: batchEnv() });
+    batchLog('run-start', { version: batchVersion(), items: items.length, zipName, env: batchEnv() });
 
     const win = pageWindow();
     if (typeof win.showSaveFilePicker === 'function') {

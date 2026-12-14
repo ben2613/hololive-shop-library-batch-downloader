@@ -30,13 +30,14 @@ RELEASE_DL="https://github.com/${GITHUB_REPO}/releases/latest/download/hololive-
 // @connect      cloudfront.net
 // @connect      jsdelivr.net
 // @resource     talentStructure ${TALENT_REF}
-// @require      file://REPLACE_JSZIP_SHIM
+// @require      data:application/javascript,globalThis.setImmediate%3DglobalThis.setTimeout.bind(globalThis)%3B
 // @require      https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js
 // @run-at       document-idle
 // @license      MIT
 // ==/UserScript==
 META
 
+  echo "globalThis.HoloBatchVersion = \"${VERSION}-userscript\";"
   cat "$ROOT/userscript/holo-gm.js"
   cat "$SRC/order-item-parse.js"
   cat "$SRC/library-batch-download.js"

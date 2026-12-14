@@ -53,7 +53,7 @@ Talent JSON (`@resource`) comes from jsDelivr `assets/talent-structure.json` on 
 
 ## Debug ZIP stuck at 97%
 
-Open DevTools → **Console**, filter **`[holo-batch]`**, run WAV ZIP again. Also type `HoloBatchDebug` after a run (last phase + timings).
+Open DevTools → **Console**, filter **`[holo-batch]`**, run WAV ZIP again. **`run-start`** includes **`version`** (e.g. `3.1.7-userscript`) so you can confirm Tampermonkey picked up the release. Also type `HoloBatchDebug` after a run (last phase + timings).
 
 | Log | Meaning |
 |-----|---------|
