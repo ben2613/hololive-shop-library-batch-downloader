@@ -32,16 +32,61 @@
     };
   }
 
+  function entryByteSize(entry) {
+    if (entry.dir) return 0;
+    const d = entry._data;
+    if (!d) return 0;
+    if (typeof d.uncompressedSize === 'number' && d.uncompressedSize > 0) return d.uncompressedSize;
+    const c = d.content;
+    if (c instanceof ArrayBuffer) return c.byteLength;
+    if (ArrayBuffer.isView(c)) return c.byteLength;
+    if (typeof c === 'string') return c.length;
+    return 0;
+  }
+
   function estimateZipPayload(zip) {
     let bytes = 0;
     let files = 0;
     zip.forEach((_path, entry) => {
       if (entry.dir) return;
       files += 1;
-      const sz = entry._data?.uncompressedSize;
-      if (typeof sz === 'number') bytes += sz;
+      bytes += entryByteSize(entry);
     });
     return { files, bytes, mb: Math.round((bytes / (1024 * 1024)) * 10) / 10 };
+  }
+
+  /** Plain Uint8Array for JSZip (avoids neutered / cross-realm ArrayBuffers). */
+  function normalizeZipBinary(buf) {
+    if (!buf || !buf.byteLength) return null;
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const copy = new Uint8Array(u8.byteLength);
+    copy.set(u8);
+    return copy;
+  }
+
+  async function zipToBlobViaStream(zip, onProgress) {
+    const chunks = [];
+    let total = 0;
+    await new Promise((resolve, reject) => {
+      const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
+      stream.on('error', reject);
+      stream.on('data', (chunk) => {
+        chunks.push(chunk);
+        total += chunk.byteLength;
+        batchLog('zip-blob-chunk', { total });
+      });
+      stream.on('end', resolve);
+      if (onProgress) onProgress({ pct: 98, text: 'ZIP をパッケージ中…' });
+      stream.resume();
+    });
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) {
+      out.set(c, off);
+      off += c.byteLength;
+    }
+    batchLog('zip-blob-assembled', { total });
+    return new Blob([out], { type: 'application/zip' });
   }
 
   /** Tampermonkey: File System Access lives on the page window, not the sandbox. */
@@ -278,7 +323,10 @@
           `商品 ${pi + 1}/${productTotal} · ファイル ${fi + 1}/${files.length || 1}`
         );
         try {
-          const binary = await fetchBinary(url);
+          const raw = await fetchBinary(url);
+          const binary = normalizeZipBinary(raw);
+          if (!binary) throw new Error('empty audio buffer');
+          batchLog('file-added', { fileId: file.fileId, bytes: binary.byteLength });
           let base = safeName(file.trackTitle, `file_${file.fileId}`);
           const ext = `.${format}`;
           if (!base.toLowerCase().endsWith(ext)) base += ext;
@@ -307,6 +355,11 @@
 
     const payload = estimateZipPayload(zip);
     batchLog('zip-entries-ready', { stats, ...payload, path: opts.zipWritable ? 'stream' : 'blob' });
+    if (payload.files > 0 && payload.bytes === 0) {
+      throw new Error(
+        'ZIP 内の音声サイズが 0 です。GM 取得データを JSZip が読めていない可能性があります（コンソールの file-added を確認）'
+      );
+    }
 
     if (opts.zipWritable) {
       await streamZipToWritable(zip, opts.zipWritable, onProgress);
@@ -326,19 +379,14 @@
     }, 15_000);
     try {
       batchLog('zip-generate-start', payload);
-      blob = await zip.generateAsync(
-        { type: 'blob', compression: 'STORE' },
-        (meta) => {
-          const p = Math.round(meta.percent);
-          if (p !== lastMetaPct && (p % 5 === 0 || p >= 99)) {
-            lastMetaPct = p;
-            lastMetaAt = Date.now();
-            batchLog('zip-generate-progress', { percent: p, currentFile: meta.currentFile });
-          }
-          const pct = 97 + Math.round((meta.percent / 100) * 2);
-          onProgress({ pct: Math.min(99, pct), text: `ZIP を生成中… ${p}%` });
-        }
-      );
+      blob = await Promise.race([
+        zipToBlobViaStream(zip, onProgress),
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('ZIP 生成タイムアウト（120秒）')), 120_000);
+        }),
+      ]);
+      lastMetaAt = Date.now();
+      lastMetaPct = 100;
       batchLog('zip-generate-done', { blobBytes: blob?.size });
     } catch (err) {
       batchLog('zip-generate-error', { message: err?.message || String(err) });
