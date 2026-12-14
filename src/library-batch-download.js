@@ -284,7 +284,7 @@
     }
 
     const zip = new JSZip();
-    const stats = { products: 0, filesOk: 0, filesFail: 0 };
+    const stats = { products: 0, filesOk: 0, filesFail: 0, audioBytes: 0 };
 
     onProgress({ pct: 2, text: `商品 0 / ${productTotal} 準備中…` });
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hololive 語音懸浮批量下載器",
-  "version": "3.1.4",
+  "version": "3.1.5",
   "description": "在語音頁面右側顯示懸浮下載按鈕",
   "background": {
     "service_worker": "background.js"
