@@ -1,6 +1,8 @@
 # Hololive 語音批量下載器
 
-Browser extension for batch-downloading voice files on [shop.hololivepro.com](https://shop.hololivepro.com).
+Browser extension and optional Tampermonkey userscript for batch-downloading voice files on [shop.hololivepro.com](https://shop.hololivepro.com) (content you already purchased).
+
+**Pick one install method** — use the **extension** if you develop or want MV3 background fetch; use the **userscript** if you only want Tampermonkey + GitHub Releases. Do not run both unless you enjoy duplicate sidebars.
 
 ## Quick start
 
@@ -14,6 +16,8 @@ Browser extension for batch-downloading voice files on [shop.hololivepro.com](ht
 ### Tampermonkey userscript
 
 Install from [GitHub Releases](https://github.com/ben2613/hololive-shop-library-batch-downloader/releases/latest/download/hololive-shop-batch.user.js) (built on merge to `master`; bundle not stored in git). See [docs/userscript.md](docs/userscript.md).
+
+You must be **logged in** to the shop. **Library WAV ZIP** on Chromium may prompt for a **save location** (`showSaveFilePicker`); cancel falls back to a normal download. **Firefox** may not offer the streamed save picker — expect a blob download instead.
 
 ## What it does (short)
 

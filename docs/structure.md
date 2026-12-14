@@ -16,7 +16,6 @@
 │   ├── build.sh
 │   ├── holo-gm.js          # Userscript only: GM_xmlhttpRequest
 │   └── hololive-shop-batch.user.js   # gitignored; CI → GitHub Release
-├── legacy/                 # Not in manifest (old popup experiment)
 └── docs/
 ```
 

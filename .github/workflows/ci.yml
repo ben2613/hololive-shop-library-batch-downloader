@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate manifest.json
+        run: python3 -c "import json; json.load(open('manifest.json'))"
+
+      - name: Syntax-check extension scripts
+        run: |
+          node --check background.js
+          for f in src/*.js; do node --check "$f"; done
+
+      - name: JSZip vendor pin (3.10.1, matches userscript @require)
+        run: grep -q 'JSZip v3.10.1' vendor/jszip.min.js
+
+      - name: Userscript build smoke test
+        run: |
+          ./userscript/build.sh
+          test -s userscript/hololive-shop-batch.user.js

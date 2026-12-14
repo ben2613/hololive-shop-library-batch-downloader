@@ -10,9 +10,9 @@
 | `src/order-item-parse.js` | `fetch` + parse order-item HTML for WAV URLs / file IDs (`HoloOrderItemParse`) |
 | `src/library-batch-download.js` | Filtered library → sequential fetch → ZIP (`HoloLibraryBatchZip`) |
 | `background.js` | Extension-origin fetch for CloudFront (CORS bypass) |
-| `vendor/jszip.min.js` | JSZip 3.10.1 (bundled) |
+| `vendor/jszip.min.js` | JSZip **3.10.1** (bundled; see `vendor/README.md`) |
 | `assets/talent-structure.json` | Talent tree for library filters ([regenerate](talent-structure.md)) |
-| `legacy/popup.html` / `popup.js` | **Unused** — no `action` / `default_popup` in `manifest.json` |
+| `vendor/README.md` | JSZip version pin (3.10.1, matches userscript `@require`) |
 
 ## Library list (`src/library-list.js`)
 

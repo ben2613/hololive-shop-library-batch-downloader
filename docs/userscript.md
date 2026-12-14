@@ -30,19 +30,34 @@ HOLO_TALENT_URL='https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch
    Pasting a local file does not auto-update unless you set an update URL in script settings.
 
 3. Allow `@connect` for CloudFront, jsDelivr, and GitHub when prompted.
-4. Log in on [shop.hololivepro.com](https://shop.hololivepro.com).
+4. **Log in** on [shop.hololivepro.com](https://shop.hololivepro.com) (session required for library merge and ZIP).
+5. **Library WAV ZIP:** on **Chromium**, accept the **save file** prompt if shown; on **Firefox**, expect a normal large download (no `showSaveFilePicker`).
+
+Use the userscript **or** the MV3 extension, not both — duplicate UI otherwise.
 
 ### Updates
 
 Tampermonkey checks the install URL periodically (**Dashboard → Check for userscript updates**). When a new Release has a higher `@version` in the file, you get an update.
 
-**Bump `version` in `manifest.json`** when you want users to see an update (`@version` → `{version}-userscript`).
+### Version bumps (important)
+
+| Change | Bump `manifest.json` `version`? |
+|--------|----------------------------------|
+| New features / fixes in `src/` that users should install | **Yes** — `@version` becomes `{version}-userscript` |
+| Re-upload same version to fix a broken Release asset only | **No** — use **Run workflow**; users may need manual re-install |
+| Talent JSON only (`assets/talent-structure.json`) | Optional — bumps prompt everyone to refresh `@resource` |
+
+Re-pushing the same `version` with new code but **without** bumping → CI replaces the Release file, but Tampermonkey may **not** offer an update.
 
 Talent JSON (`@resource`) comes from jsDelivr `assets/talent-structure.json` on `master`; it refreshes when users update the script after you merge asset changes.
 
 ## CI (maintainer)
 
 On push to **`master`** touching `src/`, `assets/`, `manifest.json`, or `userscript/build.sh`, [`.github/workflows/userscript-release.yml`](../.github/workflows/userscript-release.yml) runs `./userscript/build.sh` and uploads the bundle to GitHub Release tag `userscript-v{manifest.version}` (replaces asset if the tag already exists).
+
+**Re-release without a code change** (failed job, broken asset): GitHub → **Actions** → **Userscript build & release** → **Run workflow** on `master`. Same `version` → overwrites the asset on tag `userscript-v{X}`; tell users to re-install only if Tampermonkey did not pick up the file.
+
+Pull requests run [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (syntax checks + userscript build smoke test).
 
 ## Shared vs split
 
@@ -51,5 +66,5 @@ On push to **`master`** touching `src/`, `assets/`, `manifest.json`, or `userscr
 | Shop logic | `src/*.js` in `manifest.json` | Same files concatenated by `build.sh` |
 | Talent tree | `assets/talent-structure.json` + `getURL` | `@resource` → jsDelivr `assets/…` on `master` |
 | CloudFront | `background.js` | `userscript/holo-gm.js` |
-| JSZip | `vendor/jszip.min.js` | `@require` jsDelivr |
+| JSZip | `vendor/jszip.min.js` (**3.10.1**) | `@require` jsDelivr **3.10.1** |
 | Built bundle | — | GitHub Release only (not in repo) |
