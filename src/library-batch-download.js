@@ -11,6 +11,16 @@
     return '';
   }
 
+  /** Tampermonkey: File System Access lives on the page window, not the sandbox. */
+  function pageWindow() {
+    try {
+      if (typeof unsafeWindow !== 'undefined') return unsafeWindow;
+    } catch (_e) {
+      /* ignore */
+    }
+    return globalThis;
+  }
+
   const extApi = typeof chrome !== 'undefined' ? chrome : typeof browser !== 'undefined' ? browser : null;
 
   function base64ToArrayBuffer(b64) {
@@ -256,13 +266,20 @@
     }
 
     onProgress({ pct: 97, text: 'ZIP を生成中…' });
-    const blob = await zip.generateAsync(
-      { type: 'blob', compression: 'STORE' },
-      (meta) => {
-        const pct = 97 + Math.round(meta.percent / 100) * 2;
-        onProgress({ pct: Math.min(99, pct), text: `ZIP を生成中… ${Math.round(meta.percent)}%` });
-      }
-    );
+    let blob;
+    try {
+      blob = await zip.generateAsync(
+        { type: 'blob', compression: 'STORE' },
+        (meta) => {
+          const pct = 97 + Math.round((meta.percent / 100) * 2);
+          onProgress({ pct: Math.min(99, pct), text: `ZIP を生成中… ${Math.round(meta.percent)}%` });
+        }
+      );
+    } catch (err) {
+      throw new Error(
+        `ZIP 生成失敗: ${err?.message || err}（件数を減らすか Chromium + 保存先指定を試してください）`
+      );
+    }
     onProgress({ pct: 100, text: 'ダウンロード準備完了' });
     return { blob, stats };
   }
@@ -297,11 +314,33 @@
   }
 
   function saveZipBlob(blob, format, filterInfo) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = buildZipFileName(format, filterInfo);
+    const name = buildZipFileName(format, filterInfo);
+    const url = URL.createObjectURL(blob);
+    const revoke = () => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_e) {
+        /* ignore */
+      }
+    };
+    if (typeof GM_download === 'function') {
+      try {
+        GM_download(url, name);
+        setTimeout(revoke, 120_000);
+        return;
+      } catch (err) {
+        console.warn('[holo-batch] GM_download', err);
+      }
+    }
+    const doc = pageWindow().document;
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    doc.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 120_000);
+    a.remove();
+    setTimeout(revoke, 120_000);
   }
 
   async function runFromVisibleItems(format, getVisibleLinks, onProgress, filterInfo) {
@@ -323,9 +362,10 @@
     const buildOpts = { onProgress };
     const zipName = buildZipFileName(format, filterMeta);
 
-    if (typeof window.showSaveFilePicker === 'function') {
+    const win = pageWindow();
+    if (typeof win.showSaveFilePicker === 'function') {
       try {
-        const handle = await window.showSaveFilePicker({
+        const handle = await win.showSaveFilePicker({
           suggestedName: zipName,
           types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
         });
