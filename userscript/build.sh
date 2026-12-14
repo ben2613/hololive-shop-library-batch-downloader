@@ -30,6 +30,7 @@ RELEASE_DL="https://github.com/${GITHUB_REPO}/releases/latest/download/hololive-
 // @connect      cloudfront.net
 // @connect      jsdelivr.net
 // @resource     talentStructure ${TALENT_REF}
+// @require      file://REPLACE_JSZIP_SHIM
 // @require      https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js
 // @run-at       document-idle
 // @license      MIT

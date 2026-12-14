@@ -13,12 +13,15 @@
             reject(new Error(`HTTP ${resp.status}`));
             return;
           }
-          const buf = resp.response;
-          if (!buf || !buf.byteLength) {
+          const raw = resp.response;
+          if (!raw || !raw.byteLength) {
             reject(new Error('empty response'));
             return;
           }
-          resolve(buf);
+          // Copy so JSZip (userscript scope) owns bytes; Firefox GM buffer can confuse JSZip.
+          const copy = new Uint8Array(raw.byteLength);
+          copy.set(new Uint8Array(raw));
+          resolve(copy.buffer);
         },
         onerror: () => reject(new Error('GM_xmlhttpRequest failed')),
         ontimeout: () => reject(new Error('GM_xmlhttpRequest timeout')),
