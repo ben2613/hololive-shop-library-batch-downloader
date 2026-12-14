@@ -19,9 +19,22 @@ HOLO_TALENT_URL='https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch
 ## Install
 
 1. [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-2. Install from `userscript/hololive-shop-batch.user.js` (paste or open file).
+2. **For auto-updates:** install from a URL (after merge to `master`), e.g. open in the browser:
+
+   `https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/userscript/hololive-shop-batch.user.js`
+
+   Tampermonkey should offer **Install**. The script header includes `@updateURL` / `@downloadURL` on that same URL.
+
+   Local file install (paste / open `hololive-shop-batch.user.js`) works but **does not** get remote updates unless you add the URL yourself in the script settings.
+
 3. Allow `@connect` for CloudFront / jsDelivr when prompted.
 4. Log in on [shop.hololivepro.com](https://shop.hololivepro.com).
+
+### Updates
+
+Tampermonkey checks the install URL periodically (and on **Dashboard → Check for userscript updates**). When `@version` in the hosted file is newer than yours, it offers or applies an update.
+
+Release workflow for you as maintainer: change `src/` or `manifest.json` → run `./userscript/build.sh` → commit the regenerated `hololive-shop-batch.user.js` (version must bump for users to see an update). Talent JSON on jsDelivr refreshes when you merge `assets/talent-structure.json` to `master` and users update the script (`@resource` is re-read on script update).
 
 ## Shared vs split
 

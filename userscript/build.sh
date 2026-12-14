@@ -14,6 +14,8 @@ TALENT_REF="${HOLO_TALENT_URL:-https://cdn.jsdelivr.net/gh/ben2613/hololive-shop
 // @version      ${VERSION}-userscript
 // @description  Batch download Hololive shop voices — library WAV ZIP + detail MP3/WAV
 // @author       ben2613
+// @updateURL    https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/userscript/hololive-shop-batch.user.js
+// @downloadURL  https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch-downloader@master/userscript/hololive-shop-batch.user.js
 // @match        *://shop.hololivepro.com/*
 // @match        *://*.hololivepro.com/*
 // @grant        GM_xmlhttpRequest
