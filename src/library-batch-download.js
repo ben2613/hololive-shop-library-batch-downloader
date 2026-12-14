@@ -84,22 +84,91 @@
 
   /** Blob path (no stream-to-disk): split ZIP when uncompressed audio in one archive exceeds this. */
   const BLOB_ZIP_SPLIT_AUDIO_BYTES = 150 * 1024 * 1024;
+  const ZIP_STREAM_COALESCE_BYTES = 4 * 1024 * 1024;
+  const ZIP_STREAM_LOG_EVERY_BYTES = 32 * 1024 * 1024;
 
   function zipGenerateTimeoutMs(audioBytes) {
     const mb = audioBytes / (1024 * 1024);
     return Math.min(30 * 60_000, Math.max(120_000, 120_000 + mb * 4_000));
   }
 
+  async function pipeJsZipStreamToWriter(zip, writer, opts = {}) {
+    const coalesceMax = opts.coalesceBytes ?? ZIP_STREAM_COALESCE_BYTES;
+    const logEvery = opts.logEveryBytes ?? ZIP_STREAM_LOG_EVERY_BYTES;
+    const logPhase = opts.logPhase || 'zip-stream-chunk';
+    const onProgress = opts.onProgress;
+    let total = 0;
+    let lastLogTotal = 0;
+    const parts = [];
+    let pending = 0;
+
+    const flushPending = async () => {
+      if (!pending) return;
+      const out = new Uint8Array(pending);
+      let off = 0;
+      for (const p of parts) {
+        out.set(p, off);
+        off += p.byteLength;
+      }
+      parts.length = 0;
+      pending = 0;
+      await writer.write(out);
+    };
+
+    const maybeLog = () => {
+      if (total <= 0) return;
+      if (lastLogTotal === 0 || total - lastLogTotal >= logEvery) {
+        batchLog(logPhase, { total });
+        lastLogTotal = total;
+      }
+    };
+
+    let writes = 0;
+    const flushPendingCounted = async () => {
+      const before = pending;
+      await flushPending();
+      if (before) writes += 1;
+    };
+    await new Promise((resolve, reject) => {
+      const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
+      let chain = Promise.resolve();
+      stream.on('error', reject);
+      stream.on('data', (chunk) => {
+        total += chunk?.byteLength || 0;
+        parts.push(chunk);
+        pending += chunk.byteLength;
+        maybeLog();
+        if (opts.onChunk) opts.onChunk();
+        if (pending >= coalesceMax) {
+          chain = chain.then(() => flushPendingCounted());
+        }
+      });
+      stream.on('end', () => {
+        chain
+          .then(() => flushPending())
+          .then(resolve)
+          .catch(reject);
+      });
+      if (onProgress) onProgress({ pct: 98, text: opts.progressText || 'ZIP をパッケージ中…' });
+      stream.resume();
+    });
+    return { total, writes };
+  }
+
   async function zipToBlobViaStream(zip, onProgress, onChunk) {
     const chunks = [];
     let total = 0;
+    let lastLogTotal = 0;
     await new Promise((resolve, reject) => {
       const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
       stream.on('error', reject);
       stream.on('data', (chunk) => {
         chunks.push(chunk);
         total += chunk.byteLength;
-        batchLog('zip-blob-chunk', { total });
+        if (lastLogTotal === 0 || total - lastLogTotal >= ZIP_STREAM_LOG_EVERY_BYTES) {
+          batchLog('zip-blob-chunk', { total });
+          lastLogTotal = total;
+        }
         if (onChunk) onChunk();
       });
       stream.on('end', resolve);
@@ -163,22 +232,19 @@
     }, 15_000);
 
     try {
+      let pipeTotal = 0;
+      let pipeWrites = 0;
       await Promise.race([
-        new Promise((resolve, reject) => {
-          const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
-          let chain = Promise.resolve();
-          stream.on('error', reject);
-          stream.on('data', (chunk) => {
-            total += chunk?.byteLength || 0;
+        pipeJsZipStreamToWriter(zip, writer, {
+          logPhase: 'zip-stream-save-chunk',
+          progressText: 'ZIP をストリーム保存中…',
+          onProgress,
+          onChunk: () => {
             lastChunkAt = Date.now();
-            batchLog('zip-stream-save-chunk', { total });
-            chain = chain.then(() => writer.write(chunk));
-          });
-          stream.on('end', () => {
-            chain.then(resolve).catch(reject);
-          });
-          if (onProgress) onProgress({ pct: 98, text: 'ZIP をストリーム保存中…' });
-          stream.resume();
+          },
+        }).then((r) => {
+          pipeTotal = r.total;
+          pipeWrites = r.writes;
         }),
         new Promise((_, reject) => {
           setTimeout(
@@ -188,7 +254,7 @@
         }),
       ]);
       await writer.close();
-      batchLog('zip-stream-save-done', { total });
+      batchLog('zip-stream-save-done', { total: pipeTotal, writes: pipeWrites });
     } catch (err) {
       batchLog('zip-stream-save-error', { message: err?.message || String(err) });
       try {
@@ -340,31 +406,16 @@
   async function streamZipToWritable(zip, writable, onProgress) {
     batchLog('zip-stream-start', estimateZipPayload(zip));
     const writer = writable.getWriter();
-    let chunks = 0;
-    let streamBytes = 0;
     try {
-      await new Promise((resolve, reject) => {
-        const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
-        let chain = Promise.resolve();
-        stream.on('error', (err) => {
-          batchLog('zip-stream-error', { message: err?.message || String(err) });
-          reject(err);
-        });
-        stream.on('data', (chunk) => {
-          chunks += 1;
-          streamBytes += chunk?.byteLength || 0;
-          if (chunks === 1 || chunks % 50 === 0) {
-            batchLog('zip-stream-chunk', { chunks, streamBytes });
-          }
-          chain = chain.then(() => writer.write(chunk));
-        });
-        stream.on('end', () => {
-          chain.then(resolve).catch(reject);
-        });
-        if (onProgress) onProgress({ pct: 98, text: 'ZIP をストリーム書き込み…' });
-        stream.resume();
+      const { total, writes } = await pipeJsZipStreamToWriter(zip, writer, {
+        logPhase: 'zip-stream-chunk',
+        progressText: 'ZIP をストリーム書き込み…',
+        onProgress,
+      }).catch((err) => {
+        batchLog('zip-stream-error', { message: err?.message || String(err) });
+        throw err;
       });
-      batchLog('zip-stream-end', { chunks, streamBytes });
+      batchLog('zip-stream-end', { streamBytes: total, writes });
       // writer.close() commits the file; do not call writable.close() while locked
       await writer.close();
       batchLog('zip-stream-closed');

@@ -60,6 +60,7 @@ Open DevTools → **Console**, filter **`[holo-batch]`**, run WAV ZIP again. **`
 | `save-picker-unavailable` + `zip-stream-save-mode` | **StreamSaver**: one ZIP streamed to Downloads (no full blob) |
 | `save-picker-unavailable` + `zip-split-enabled` | No StreamSaver: split ZIP (~150 MB audio/part) |
 | `zip-split-flush` / `zip-split-enabled` | Part ZIP built and saved (stream-to-disk not used) |
+| `zip-stream-save-chunk` | Progress every ~32 MB (`writes` = coalesced 4 MB blocks in `zip-stream-save-done`) |
 | `save-picker-ok` | Streaming to disk (`98% ストリーム`) |
 | `zip-generate-start` + `mb` | Payload size before JSZip builds blob |
 | `zip-generate-stall` | No progress ≥15s (often memory) |
