@@ -51,6 +51,19 @@ Re-pushing the same `version` with new code but **without** bumping → CI repla
 
 Talent JSON (`@resource`) comes from jsDelivr `assets/talent-structure.json` on `master`; it refreshes when users update the script after you merge asset changes.
 
+## Debug ZIP stuck at 97%
+
+Open DevTools → **Console**, filter **`[holo-batch]`**, run WAV ZIP again. Also type `HoloBatchDebug` after a run (last phase + timings).
+
+| Log | Meaning |
+|-----|---------|
+| `save-picker-unavailable` / `save-picker-fail` | Falling back to in-memory ZIP (`97%`) |
+| `save-picker-ok` | Streaming to disk (`98% ストリーム`) |
+| `zip-generate-start` + `mb` | Payload size before JSZip builds blob |
+| `zip-generate-stall` | No progress ≥15s (often memory) |
+| `zip-generate-progress` | JSZip still working |
+| `zip-save-*` | Download step after blob built |
+
 ## CI (maintainer)
 
 On push to **`master`** touching `src/`, `assets/`, `manifest.json`, or `userscript/build.sh`, [`.github/workflows/userscript-release.yml`](../.github/workflows/userscript-release.yml) runs `./userscript/build.sh` and uploads the bundle to GitHub Release tag `userscript-v{manifest.version}` (replaces asset if the tag already exists).

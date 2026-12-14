@@ -11,6 +11,39 @@
     return '';
   }
 
+  const batchDebug = { phase: 'idle', last: null };
+  globalThis.HoloBatchDebug = batchDebug;
+
+  function batchLog(phase, detail) {
+    batchDebug.phase = phase;
+    batchDebug.last = { phase, at: Date.now(), ...(detail || {}) };
+    if (detail !== undefined) console.info('[holo-batch]', phase, detail);
+    else console.info('[holo-batch]', phase);
+  }
+
+  function batchEnv() {
+    const win = pageWindow();
+    return {
+      userscriptGmFetch: !!globalThis.HoloGmFetch?.binary,
+      extensionBackground: !!(extApi?.runtime?.connect || extApi?.runtime?.sendMessage),
+      gmDownload: typeof GM_download === 'function',
+      savePicker: typeof win.showSaveFilePicker === 'function',
+      userAgent: navigator.userAgent?.slice(0, 80),
+    };
+  }
+
+  function estimateZipPayload(zip) {
+    let bytes = 0;
+    let files = 0;
+    zip.forEach((_path, entry) => {
+      if (entry.dir) return;
+      files += 1;
+      const sz = entry._data?.uncompressedSize;
+      if (typeof sz === 'number') bytes += sz;
+    });
+    return { files, bytes, mb: Math.round((bytes / (1024 * 1024)) * 10) / 10 };
+  }
+
   /** Tampermonkey: File System Access lives on the page window, not the sandbox. */
   function pageWindow() {
     try {
@@ -147,13 +180,24 @@
   }
 
   async function streamZipToWritable(zip, writable, onProgress) {
+    batchLog('zip-stream-start', estimateZipPayload(zip));
     const writer = writable.getWriter();
+    let chunks = 0;
+    let streamBytes = 0;
     try {
       await new Promise((resolve, reject) => {
         const stream = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE' });
         let chain = Promise.resolve();
-        stream.on('error', reject);
+        stream.on('error', (err) => {
+          batchLog('zip-stream-error', { message: err?.message || String(err) });
+          reject(err);
+        });
         stream.on('data', (chunk) => {
+          chunks += 1;
+          streamBytes += chunk?.byteLength || 0;
+          if (chunks === 1 || chunks % 50 === 0) {
+            batchLog('zip-stream-chunk', { chunks, streamBytes });
+          }
           chain = chain.then(() => writer.write(chunk));
         });
         stream.on('end', () => {
@@ -162,8 +206,10 @@
         if (onProgress) onProgress({ pct: 98, text: 'ZIP をストリーム書き込み…' });
         stream.resume();
       });
+      batchLog('zip-stream-end', { chunks, streamBytes });
       // writer.close() commits the file; do not call writable.close() while locked
       await writer.close();
+      batchLog('zip-stream-closed');
     } catch (err) {
       try {
         await writer.abort(err);
@@ -259,6 +305,9 @@
 
     if (stats.filesOk === 0) throw new Error('ダウンロードできたファイルがありません');
 
+    const payload = estimateZipPayload(zip);
+    batchLog('zip-entries-ready', { stats, ...payload, path: opts.zipWritable ? 'stream' : 'blob' });
+
     if (opts.zipWritable) {
       await streamZipToWritable(zip, opts.zipWritable, onProgress);
       onProgress({ pct: 100, text: '保存完了' });
@@ -267,18 +316,37 @@
 
     onProgress({ pct: 97, text: 'ZIP を生成中…' });
     let blob;
+    let lastMetaPct = -1;
+    let lastMetaAt = Date.now();
+    const stallTimer = setInterval(() => {
+      const idleMs = Date.now() - lastMetaAt;
+      if (idleMs >= 15_000) {
+        batchLog('zip-generate-stall', { idleMs, lastMetaPct, ...payload });
+      }
+    }, 15_000);
     try {
+      batchLog('zip-generate-start', payload);
       blob = await zip.generateAsync(
         { type: 'blob', compression: 'STORE' },
         (meta) => {
+          const p = Math.round(meta.percent);
+          if (p !== lastMetaPct && (p % 5 === 0 || p >= 99)) {
+            lastMetaPct = p;
+            lastMetaAt = Date.now();
+            batchLog('zip-generate-progress', { percent: p, currentFile: meta.currentFile });
+          }
           const pct = 97 + Math.round((meta.percent / 100) * 2);
-          onProgress({ pct: Math.min(99, pct), text: `ZIP を生成中… ${Math.round(meta.percent)}%` });
+          onProgress({ pct: Math.min(99, pct), text: `ZIP を生成中… ${p}%` });
         }
       );
+      batchLog('zip-generate-done', { blobBytes: blob?.size });
     } catch (err) {
+      batchLog('zip-generate-error', { message: err?.message || String(err) });
       throw new Error(
         `ZIP 生成失敗: ${err?.message || err}（件数を減らすか Chromium + 保存先指定を試してください）`
       );
+    } finally {
+      clearInterval(stallTimer);
     }
     onProgress({ pct: 100, text: 'ダウンロード準備完了' });
     return { blob, stats };
@@ -315,6 +383,7 @@
 
   function saveZipBlob(blob, format, filterInfo) {
     const name = buildZipFileName(format, filterInfo);
+    batchLog('zip-save-start', { name, blobBytes: blob?.size });
     const url = URL.createObjectURL(blob);
     const revoke = () => {
       try {
@@ -326,10 +395,12 @@
     if (typeof GM_download === 'function') {
       try {
         GM_download(url, name);
+        batchLog('zip-save-gm-download', { name });
         setTimeout(revoke, 120_000);
         return;
       } catch (err) {
         console.warn('[holo-batch] GM_download', err);
+        batchLog('zip-save-gm-download-fail', { message: err?.message || String(err) });
       }
     }
     const doc = pageWindow().document;
@@ -340,6 +411,7 @@
     doc.body.appendChild(a);
     a.click();
     a.remove();
+    batchLog('zip-save-anchor-click', { name });
     setTimeout(revoke, 120_000);
   }
 
@@ -362,21 +434,29 @@
     const buildOpts = { onProgress };
     const zipName = buildZipFileName(format, filterMeta);
 
+    batchLog('run-start', { items: items.length, zipName, env: batchEnv() });
+
     const win = pageWindow();
     if (typeof win.showSaveFilePicker === 'function') {
       try {
+        batchLog('save-picker-open');
         const handle = await win.showSaveFilePicker({
           suggestedName: zipName,
           types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
         });
         buildOpts.zipWritable = await handle.createWritable();
+        batchLog('save-picker-ok', { stream: true });
       } catch (err) {
         if (err?.name === 'AbortError') return { cancelled: true };
         console.warn('[holo-batch] showSaveFilePicker', err);
+        batchLog('save-picker-fail', { name: err?.name, message: err?.message });
       }
+    } else {
+      batchLog('save-picker-unavailable', { path: 'blob' });
     }
 
     const result = await buildFilteredZip(items, format, buildOpts);
+    batchLog('run-done', { streamed: !!result.streamed, stats: result.stats, blobBytes: result.blob?.size });
     if (result.blob) saveZipBlob(result.blob, format, filterMeta);
     return { cancelled: false, stats: result.stats, streamed: !!result.streamed };
   }
