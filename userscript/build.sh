@@ -24,6 +24,7 @@ RELEASE_DL="https://github.com/${GITHUB_REPO}/releases/latest/download/hololive-
 // @match        *://*.hololivepro.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getResourceText
+// @grant        GM_download
 // @connect      shop.hololivepro.com
 // @connect      *.hololivepro.com
 // @connect      cloudfront.net

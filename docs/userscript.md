@@ -31,7 +31,7 @@ HOLO_TALENT_URL='https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch
 
 3. Allow `@connect` for CloudFront, jsDelivr, and GitHub when prompted.
 4. **Log in** on [shop.hololivepro.com](https://shop.hololivepro.com) (session required for library merge and ZIP).
-5. **Library WAV ZIP:** on **Chromium**, accept the **save file** prompt if shown; on **Firefox**, expect a normal large download (no `showSaveFilePicker`).
+5. **Library WAV ZIP:** accept the **save file** prompt when offered (Firefox needs this via the page window — avoid dismissing). If you only see `97% ZIP を生成中…` for a long time, **filter fewer items** (in-memory ZIP) or use **Chromium**.
 
 Use the userscript **or** the MV3 extension, not both — duplicate UI otherwise.
 
