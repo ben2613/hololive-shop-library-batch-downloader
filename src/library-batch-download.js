@@ -76,7 +76,15 @@
     return copy;
   }
 
-  async function zipToBlobViaStream(zip, onProgress) {
+  /** Blob path (no stream-to-disk): split ZIP when uncompressed audio in one archive exceeds this. */
+  const BLOB_ZIP_SPLIT_AUDIO_BYTES = 150 * 1024 * 1024;
+
+  function zipGenerateTimeoutMs(audioBytes) {
+    const mb = audioBytes / (1024 * 1024);
+    return Math.min(30 * 60_000, Math.max(120_000, 120_000 + mb * 4_000));
+  }
+
+  async function zipToBlobViaStream(zip, onProgress, onChunk) {
     const chunks = [];
     let total = 0;
     await new Promise((resolve, reject) => {
@@ -86,6 +94,7 @@
         chunks.push(chunk);
         total += chunk.byteLength;
         batchLog('zip-blob-chunk', { total });
+        if (onChunk) onChunk();
       });
       stream.on('end', resolve);
       if (onProgress) onProgress({ pct: 98, text: 'ZIP をパッケージ中…' });
@@ -99,6 +108,36 @@
     }
     batchLog('zip-blob-assembled', { total });
     return new Blob([out], { type: 'application/zip' });
+  }
+
+  async function generateZipBlob(zip, audioBytes, onProgress) {
+    let lastChunkAt = Date.now();
+    const timeoutMs = zipGenerateTimeoutMs(audioBytes);
+    const stallTimer = setInterval(() => {
+      const idleMs = Date.now() - lastChunkAt;
+      if (idleMs >= 15_000) batchLog('zip-generate-stall', { idleMs, bytes: audioBytes });
+    }, 15_000);
+    try {
+      batchLog('zip-generate-start', { bytes: audioBytes, timeoutMs });
+      const blob = await Promise.race([
+        zipToBlobViaStream(zip, onProgress, () => {
+          lastChunkAt = Date.now();
+        }),
+        new Promise((_, reject) => {
+          setTimeout(
+            () => reject(new Error(`ZIP 生成タイムアウト（${Math.round(timeoutMs / 1000)}秒）`)),
+            timeoutMs
+          );
+        }),
+      ]);
+      batchLog('zip-generate-done', { blobBytes: blob?.size });
+      return blob;
+    } catch (err) {
+      batchLog('zip-generate-error', { message: err?.message || String(err) });
+      throw err;
+    } finally {
+      clearInterval(stallTimer);
+    }
   }
 
   /** Tampermonkey: File System Access lives on the page window, not the sandbox. */
@@ -295,8 +334,38 @@
       onProgress({ pct, text });
     }
 
-    const zip = new JSZip();
+    let zip = new JSZip();
     const stats = { products: 0, filesOk: 0, filesFail: 0, audioBytes: 0 };
+    const useBlobSplit = !opts.zipWritable;
+    let partAudioBytes = 0;
+    let zipPartsEmitted = 0;
+
+    async function flushBlobPart(isFinal) {
+      if (partAudioBytes === 0) return;
+      zipPartsEmitted += 1;
+      const part = zipPartsEmitted;
+      const multi = zipPartsEmitted > 1 || !isFinal;
+      batchLog('zip-split-flush', { part, bytes: partAudioBytes, multi });
+      onProgress({ pct: 96, text: multi ? `ZIP パート ${part} を生成中…` : 'ZIP を生成中…' });
+      let blob;
+      try {
+        blob = await generateZipBlob(zip, partAudioBytes, onProgress);
+      } catch (err) {
+        throw new Error(
+          `ZIP パート ${part} 失敗: ${err?.message || err}（フィルタを減らすか Chromium で保存先指定を試してください）`
+        );
+      }
+      if (typeof opts.onZipPart === 'function') {
+        await opts.onZipPart(blob, { part, multi });
+      }
+      zip = new JSZip();
+      partAudioBytes = 0;
+      await sleep(800);
+    }
+
+    if (useBlobSplit) {
+      batchLog('zip-split-enabled', { maxPartBytes: BLOB_ZIP_SPLIT_AUDIO_BYTES });
+    }
 
     onProgress({ pct: 2, text: `商品 0 / ${productTotal} 準備中…` });
 
@@ -351,9 +420,17 @@
             n += 1;
           }
           usedPaths.add(zipPath);
+          if (
+            useBlobSplit &&
+            partAudioBytes > 0 &&
+            partAudioBytes + binary.byteLength > BLOB_ZIP_SPLIT_AUDIO_BYTES
+          ) {
+            await flushBlobPart(false);
+          }
           zip.file(zipPath, binary, { binary: true });
           stats.filesOk += 1;
           stats.audioBytes += binary.byteLength;
+          partAudioBytes += binary.byteLength;
         } catch (err) {
           console.warn('[holo-batch] file', file.fileId, err);
           stats.filesFail += 1;
@@ -373,7 +450,8 @@
       bytes: stats.audioBytes,
       mb: Math.round((stats.audioBytes / (1024 * 1024)) * 10) / 10,
       jszipEstimate: payload,
-      path: opts.zipWritable ? 'stream' : 'blob',
+      path: opts.zipWritable ? 'stream' : 'blob-split',
+      zipParts: zipPartsEmitted + (partAudioBytes > 0 ? 1 : 0),
     });
 
     if (opts.zipWritable) {
@@ -383,36 +461,12 @@
     }
 
     onProgress({ pct: 97, text: 'ZIP を生成中…' });
-    let blob;
-    let lastMetaPct = -1;
-    let lastMetaAt = Date.now();
-    const stallTimer = setInterval(() => {
-      const idleMs = Date.now() - lastMetaAt;
-      if (idleMs >= 15_000) {
-        batchLog('zip-generate-stall', { idleMs, lastMetaPct, bytes: stats.audioBytes });
-      }
-    }, 15_000);
-    try {
-      batchLog('zip-generate-start', { files: stats.filesOk, bytes: stats.audioBytes });
-      blob = await Promise.race([
-        zipToBlobViaStream(zip, onProgress),
-        new Promise((_, reject) => {
-          setTimeout(() => reject(new Error('ZIP 生成タイムアウト（120秒）')), 120_000);
-        }),
-      ]);
-      lastMetaAt = Date.now();
-      lastMetaPct = 100;
-      batchLog('zip-generate-done', { blobBytes: blob?.size });
-    } catch (err) {
-      batchLog('zip-generate-error', { message: err?.message || String(err) });
-      throw new Error(
-        `ZIP 生成失敗: ${err?.message || err}（件数を減らすか Chromium + 保存先指定を試してください）`
-      );
-    } finally {
-      clearInterval(stallTimer);
-    }
-    onProgress({ pct: 100, text: 'ダウンロード準備完了' });
-    return { blob, stats };
+    if (partAudioBytes > 0) await flushBlobPart(true);
+    onProgress({
+      pct: 100,
+      text: zipPartsEmitted > 1 ? `ZIP ${zipPartsEmitted} パート保存完了` : 'ダウンロード準備完了',
+    });
+    return { stats, zipParts: zipPartsEmitted };
   }
 
   function safeFileToken(str, maxLen = 36) {
@@ -424,7 +478,7 @@
       .slice(0, maxLen);
   }
 
-  function buildZipFileName(format, filterInfo = {}) {
+  function buildZipFileName(format, filterInfo = {}, partInfo) {
     const stamp = new Date().toISOString().slice(0, 10);
     const segments = ['hololive-library', format, stamp];
     const q = filterInfo.titleQuery?.trim();
@@ -439,13 +493,14 @@
     if (!q && !talents.length && filterInfo.itemCount) {
       segments.push(`${filterInfo.itemCount}items`);
     }
+    if (partInfo?.multi) segments.push(`part${partInfo.part}`);
     let name = `${segments.join('-')}.zip`;
     if (name.length > 200) name = `${name.slice(0, 196)}.zip`;
     return name;
   }
 
-  function saveZipBlob(blob, format, filterInfo) {
-    const name = buildZipFileName(format, filterInfo);
+  function saveZipBlob(blob, format, filterInfo, partInfo) {
+    const name = buildZipFileName(format, filterInfo, partInfo);
     batchLog('zip-save-start', { name, blobBytes: blob?.size });
     const url = URL.createObjectURL(blob);
     const revoke = () => {
@@ -515,13 +570,20 @@
         batchLog('save-picker-fail', { name: err?.name, message: err?.message });
       }
     } else {
-      batchLog('save-picker-unavailable', { path: 'blob' });
+      batchLog('save-picker-unavailable', { path: 'blob-split' });
+    }
+    if (!buildOpts.zipWritable) {
+      buildOpts.onZipPart = (blob, partInfo) => saveZipBlob(blob, format, filterMeta, partInfo);
     }
 
     const result = await buildFilteredZip(items, format, buildOpts);
-    batchLog('run-done', { streamed: !!result.streamed, stats: result.stats, blobBytes: result.blob?.size });
-    if (result.blob) saveZipBlob(result.blob, format, filterMeta);
-    return { cancelled: false, stats: result.stats, streamed: !!result.streamed };
+    batchLog('run-done', {
+      streamed: !!result.streamed,
+      stats: result.stats,
+      zipParts: result.zipParts,
+      blobBytes: result.blob?.size,
+    });
+    return { cancelled: false, stats: result.stats, streamed: !!result.streamed, zipParts: result.zipParts };
   }
 
   globalThis.HoloLibraryBatchZip = { runFromVisibleItems, buildFilteredZip };
