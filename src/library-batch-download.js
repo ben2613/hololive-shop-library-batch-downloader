@@ -341,6 +341,7 @@
           usedPaths.add(zipPath);
           zip.file(zipPath, binary, { binary: true });
           stats.filesOk += 1;
+          stats.audioBytes += binary.byteLength;
         } catch (err) {
           console.warn('[holo-batch] file', file.fileId, err);
           stats.filesFail += 1;
@@ -354,12 +355,14 @@
     if (stats.filesOk === 0) throw new Error('ダウンロードできたファイルがありません');
 
     const payload = estimateZipPayload(zip);
-    batchLog('zip-entries-ready', { stats, ...payload, path: opts.zipWritable ? 'stream' : 'blob' });
-    if (payload.files > 0 && payload.bytes === 0) {
-      throw new Error(
-        'ZIP 内の音声サイズが 0 です。GM 取得データを JSZip が読めていない可能性があります（コンソールの file-added を確認）'
-      );
-    }
+    batchLog('zip-entries-ready', {
+      stats,
+      files: stats.filesOk,
+      bytes: stats.audioBytes,
+      mb: Math.round((stats.audioBytes / (1024 * 1024)) * 10) / 10,
+      jszipEstimate: payload,
+      path: opts.zipWritable ? 'stream' : 'blob',
+    });
 
     if (opts.zipWritable) {
       await streamZipToWritable(zip, opts.zipWritable, onProgress);
@@ -374,11 +377,11 @@
     const stallTimer = setInterval(() => {
       const idleMs = Date.now() - lastMetaAt;
       if (idleMs >= 15_000) {
-        batchLog('zip-generate-stall', { idleMs, lastMetaPct, ...payload });
+        batchLog('zip-generate-stall', { idleMs, lastMetaPct, bytes: stats.audioBytes });
       }
     }, 15_000);
     try {
-      batchLog('zip-generate-start', payload);
+      batchLog('zip-generate-start', { files: stats.filesOk, bytes: stats.audioBytes });
       blob = await Promise.race([
         zipToBlobViaStream(zip, onProgress),
         new Promise((_, reject) => {
