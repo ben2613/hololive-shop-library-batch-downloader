@@ -34,7 +34,23 @@ HOLO_TALENT_URL='https://cdn.jsdelivr.net/gh/ben2613/hololive-shop-library-batch
 
 Tampermonkey checks the install URL periodically (and on **Dashboard → Check for userscript updates**). When `@version` in the hosted file is newer than yours, it offers or applies an update.
 
-Release workflow for you as maintainer: change `src/` or `manifest.json` → run `./userscript/build.sh` → commit the regenerated `hololive-shop-batch.user.js` (version must bump for users to see an update). Talent JSON on jsDelivr refreshes when you merge `assets/talent-structure.json` to `master` and users update the script (`@resource` is re-read on script update).
+### Maintainer workflow (CI)
+
+On push to **`master`** (when `src/`, `assets/`, `manifest.json`, or `userscript/build.sh` change), [`.github/workflows/userscript-release.yml`](../.github/workflows/userscript-release.yml):
+
+1. Runs `./userscript/build.sh`
+2. Commits `userscript/hololive-shop-batch.user.js` if it changed (`[skip ci]` — does not re-trigger)
+3. Creates or updates GitHub Release tag `userscript-v{manifest.version}` with the `.user.js` asset
+
+Bump **`version`** in `manifest.json` when you want Tampermonkey users to see an update (`@version` becomes `{version}-userscript`).
+
+Talent JSON on jsDelivr refreshes when you merge `assets/talent-structure.json` to `master` and users update the script (`@resource` is re-read on script update).
+
+### Install from GitHub Release (optional)
+
+`https://github.com/ben2613/hololive-shop-library-batch-downloader/releases/latest/download/hololive-shop-batch.user.js`
+
+Release assets are not auto-linked in `@updateURL` (that URL stays jsDelivr `@master`). Use Release for a manual download or pin a version.
 
 ## Shared vs split
 

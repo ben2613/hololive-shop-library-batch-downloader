@@ -1,0 +1,56 @@
+name: Userscript build & release
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'manifest.json'
+      - 'userscript/build.sh'
+      - 'userscript/holo-gm.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build userscript
+        run: ./userscript/build.sh
+
+      - name: Commit built bundle (for jsDelivr @master)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add userscript/hololive-shop-batch.user.js
+          if git diff --staged --quiet; then
+            echo "userscript bundle unchanged"
+          else
+            git commit -m "chore: rebuild userscript [skip ci]"
+            git push
+          fi
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
+          TAG="userscript-v${VERSION}"
+          FILE="userscript/hololive-shop-batch.user.js"
+          NOTES="Tampermonkey/Violentmonkey build **${VERSION}-userscript**.
+
+          Install from [jsDelivr](https://cdn.jsdelivr.net/gh/${{ github.repository }}@master/userscript/hololive-shop-batch.user.js) (auto-update) or download **hololive-shop-batch.user.js** below."
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" 2>/dev/null; then
+            gh release upload "$TAG" "$FILE" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "$FILE" \
+              --repo "${{ github.repository }}" \
+              --title "Userscript ${VERSION}" \
+              --notes "$NOTES"
+          fi
